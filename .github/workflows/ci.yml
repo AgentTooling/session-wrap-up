@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  # Only these: with every branch, a pull request would run everything twice.
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push cancels the run it makes outdated, except on a release tag.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  checks:
+    name: Skill checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Script parses
+        run: bash -n .agents/skills/session-wrap-up/scripts/repo-check.sh
+      - name: Script is executable
+        run: test -x .agents/skills/session-wrap-up/scripts/repo-check.sh
+      - name: Script finds what a session can leave behind
+        run: tests/repo-check-test.sh
+      - name: ShellCheck
+        if: runner.os == 'Linux'
+        run: shellcheck .agents/skills/session-wrap-up/scripts/repo-check.sh tests/contract-test.sh tests/repo-check-test.sh
+      - name: Install contract walk-through (scratch HOME)
+        run: tests/contract-test.sh
+      - name: Check Claude skill mirror is byte-identical
+        run: diff -r .agents/skills .claude/skills
+      - name: Check every SKILL.md is under agy's 24,000-byte limit
+        run: |
+          for f in .agents/skills/*/SKILL.md; do
+            n=$(wc -c < "$f")
+            if [ "$n" -ge 24000 ]; then echo "$f: $n bytes (limit 24000)"; exit 1; fi
+          done
