@@ -84,7 +84,7 @@ check() {
       [ "$track" != gone ] || echo "$name: current branch, deleted on the remote"
       continue
     fi
-    [ -n "$base" ] && [ "$name" != "${base#origin/}" ] || continue
+    if [ -z "$base" ] || [ "$name" = "${base#origin/}" ]; then continue; fi
     # A branch squash-merged from several commits still counts as missing here.
     missing=$(git cherry "$base" "$name" 2>/dev/null | grep -c '^+')
     if [ "$missing" = 0 ]; then echo "other branch $name: everything is in $base"
