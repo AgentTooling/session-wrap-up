@@ -26,6 +26,7 @@ for folder in "$@"; do
 done | sort -u > "$list"
 
 if [ $fetch = 1 ]; then
+  # shellcheck disable=SC2016  # The inner sh expands these.
   tr '\n' '\0' < "$list" | xargs -0 -P 8 -I{} sh -c \
     '[ -z "$(git -C "$1" remote 2>/dev/null)" ] || git -C "$1" fetch --quiet --all </dev/null 2>/dev/null || echo "$1: FETCH FAILED, remote state may be old"' _ {}
 fi
